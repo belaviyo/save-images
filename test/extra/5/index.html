@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>extras: embedded JSON state</title>
+  <script type="application/json" id="gallery-data">
+    {
+      "gallery": {
+        "cover": "https://cdn.example.com/cover.avif",
+        "files": [
+          {"url": "https://cdn.example.com/p/1.jpeg", "width": 720, "height": 2400},
+          {"url": "https://cdn.example.com/p/2.jpeg", "width": 720, "height": 2400},
+          {"url": "https://cdn.example.com/p/3.jpeg", "width": 720, "height": 1939}
+        ]
+      },
+      "i18n": {
+        "messages": {"read-more": "/i18n/should-be-skipped.jpg"}
+      },
+      "api": {"baseURL": "https://api.example.com/v2"},
+      "note": "plain text"
+    }
+  </script>
+</head>
+<body>
+  <!-- well-known inline state, valid JSON only (escaped slashes decoded by JSON.parse) -->
+  <script type="application/json" id="__INITIAL_STATE__">{"viewer":{"pages":["https:\/\/cdn.example.com\/s\/a.png","https:\/\/cdn.example.com\/s\/b.png"],"poster":"https://cdn.example.com/s/poster"},"unrelated":{"url":"https://api.example.com/doc.pdf"}}</script>
+
+  <img src="img/visible.jpg" alt="visible">
+</body>
+</html>

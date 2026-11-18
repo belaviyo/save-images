@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>extras: noscript, template, hints, css</title>
+  <meta property="og:image" content="meta/og-image.jpg">
+  <meta name="twitter:image" content="meta/twitter-image.jpg">
+  <link rel="preload" as="image" href="link/preload-image.jpg">
+  <link rel="image_src" href="link/image-src.jpg">
+  <style>
+    .bg { background-image: url("css/from-style-tag.jpg"); }
+    .sprite { background: url(css/sprite.png?v=3); }
+    .font { background: url(css/font.woff2); }
+  </style>
+</head>
+<body>
+  <!-- lazy-loading fallback: the img inside noscript is invisible to DOM scans -->
+  <noscript>
+    <img src="noscript/fallback.jpg" alt="fallback">
+    <img data-src="noscript/lazy.jpg" alt="lazy">
+  </noscript>
+
+  <!-- template content is inert but declares the gallery images -->
+  <template id="card">
+    <img src="template/cover.jpg" alt="cover">
+    <img data-src="template/lazy.png" alt="lazy">
+    <picture>
+      <source srcset="template/source.avif" type="image/avif">
+    </picture>
+  </template>
+
+  <!-- generic URL-ish attributes on non-img elements -->
+  <div data-bg="url( attr/hero.jpg )" data-thumb="attr/thumb.webp"></div>
+  <video poster="video/poster.jpg" src="video/clip.mp4"></video>
+  <input type="image" src="input/button.png" alt="go">
+  <object data="object/doc.png" type="image/png"></object>
+  <embed src="embed/fig.svg" type="image/svg+xml">
+
+  <!-- inline style url() -->
+  <div style="background-image: url('inline/style.jpg')"></div>
+
+  <!-- ordinary visible image -->
+  <img src="img/visible.jpg" alt="visible">
+</body>
+</html>

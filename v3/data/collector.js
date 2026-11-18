@@ -230,23 +230,513 @@ collector.lazy = function(img) {
     'data-zoom-image',
     'data-zoom-src',
     'data-hi-res',
-    'data-highres'
+    'data-highres',
+    'data-echo',
+    'data-image-src',
+    'data-bg',
+    'data-background',
+    'data-background-image',
+    'data-thumb',
+    'data-thumbnail',
+    'data-poster',
+    'data-href'
   ];
   const values = [];
 
   for (const name of names) {
-    const value = img.getAttribute(name);
+    let value = img.getAttribute(name);
+    if (!value) {
+      continue;
+    }
+    value = value.trim();
+    // CSS shorthand such as "url(...)" holds the image itself
+    const m = /^url\(\s*(['"]?)(.*?)\1\s*\)$/i.exec(value);
+    if (m) {
+      value = m[2].trim();
+    }
     if (
-      value && value.trim() &&
+      value &&
       value.startsWith('#') === false &&
       /^javascript:/i.test(value) === false &&
       /^\d+$/.test(value) === false
     ) {
-      values.push(value.trim());
+      values.push(value);
     }
   }
 
   return values;
+};
+
+/* image extensions that gate speculative URL discovery */
+collector.EXT = /\.(?:avif|bmp|gif|ico|jpe?g|jxl|png|svg|tiff?|webp)(?=$|[?#&@])/i;
+
+/* attribute names that commonly carry an image URL */
+collector.ATTR = /(?:^|-)(?:src|srcset|imagesrcset|href|poster|data|url|image|img|bg|background|thumb|thumbnail|preview|full|large|original|zoom)(?:-|$)/i;
+
+/* extract image URLs from CSS text; "base" resolves relative url() values */
+collector.cssUrls = function(text, base) {
+  const urls = [];
+  if (!text || text.length > 3 * 1024 * 1024) {
+    return urls;
+  }
+  const re = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    // CSS escape sequences; \( \) \" and escaped spaces
+    let value = m[2].trim().replace(/\\(.)/g, '$1');
+    if (/^data:image\//i.test(value)) {
+      urls.push(value);
+      continue;
+    }
+    // only image resources; fonts and everything else is ignored
+    if (!value || collector.EXT.test(value) === false) {
+      continue;
+    }
+    try {
+      urls.push(new URL(value, base).href);
+    }
+    catch (e) {}
+  }
+  return urls;
+};
+
+/* image candidates from the attributes of any element */
+collector.attrImages = function(el, base) {
+  const out = [];
+
+  for (let i = 0; i < el.attributes.length; i += 1) {
+    const attr = el.attributes[i];
+    const name = (attr.name || '').toLowerCase();
+    const value = (attr.value || '').trim();
+
+    if (name === 'style') {
+      for (const src of collector.cssUrls(value, base)) {
+        out.push({name, src});
+      }
+      continue;
+    }
+
+    if (collector.ATTR.test(name) === false) {
+      continue;
+    }
+    if (
+      !value || value.startsWith('#') || /^\d+$/.test(value) ||
+      /^(?:javascript|mailto|tel|about):/i.test(value)
+    ) {
+      continue;
+    }
+
+    // every srcset flavor, e.g. "srcset", "data-srcset", "imagesrcset"
+    if (name.endsWith('srcset')) {
+      for (const candidate of collector.parseSrcset(value)) {
+        out.push({
+          name,
+          src: candidate.src,
+          width: candidate.width,
+          density: candidate.density
+        });
+      }
+      continue;
+    }
+
+    if (/^url\(/i.test(value)) {
+      for (const src of collector.cssUrls(value + ')', base)) {
+        out.push({name, src});
+      }
+      continue;
+    }
+
+    if (/^data:/i.test(value)) {
+      if (/^data:image\//i.test(value)) {
+        out.push({name, src: value});
+      }
+      continue;
+    }
+
+    // attributes that name an image do not need an extension in the value
+    const forced = name === 'poster' || name === 'imagesrcset' ||
+      /(?:image|img|thumb|poster|preview|original|zoom|large|full)/i.test(name);
+
+    if (collector.EXT.test(value) === false && forced === false) {
+      continue;
+    }
+
+    out.push({name, src: value});
+  }
+
+  return out;
+};
+
+/* image extraction for inert fragments (<noscript>, <template>) */
+collector.scanFragment = function(root, loc, name, tag) {
+  const origin = name + ' - ' + tag;
+  const abs = src => {
+    try {
+      return new URL(src, loc.href).href;
+    }
+    catch (e) {
+      return '';
+    }
+  };
+
+  for (const img of root.querySelectorAll('img')) {
+    for (const src of [img.getAttribute('src'), ...collector.lazy(img)]) {
+      if (!src) {
+        continue;
+      }
+      const href = abs(src);
+      if (!href) {
+        continue;
+      }
+      sources.set(href, img);
+      collector.push({
+        src: href,
+        alt: img.alt,
+        page: loc.href,
+        meta: {
+          origin
+        }
+      });
+    }
+    for (const value of [
+      img.getAttribute('srcset'),
+      img.getAttribute('data-srcset')
+    ]) {
+      for (const candidate of collector.parseSrcset(value)) {
+        collector.push({
+          src: abs(candidate.src) || candidate.src,
+          alt: img.alt,
+          page: loc.href,
+          srcsetWidth: candidate.width || undefined,
+          srcsetDensity: candidate.density || undefined,
+          meta: {
+            origin
+          }
+        });
+      }
+    }
+  }
+
+  for (const source of root.querySelectorAll('source')) {
+    for (const value of [
+      source.getAttribute('srcset'),
+      source.getAttribute('data-srcset')
+    ]) {
+      for (const candidate of collector.parseSrcset(value)) {
+        collector.push({
+          src: abs(candidate.src) || candidate.src,
+          type: source.type,
+          page: loc.href,
+          srcsetWidth: candidate.width || undefined,
+          srcsetDensity: candidate.density || undefined,
+          meta: {
+            origin
+          }
+        });
+      }
+    }
+  }
+};
+
+/* scan content that the primary passes miss: <noscript> fallbacks, <template>
+   markup, generic URL-ish attributes, CSS declarations and embedded JSON */
+collector.extras = function(doc, loc, name) {
+  // <noscript> holds the non-lazy fallback of many lazy-loading scripts
+  for (const ns of doc.querySelectorAll('noscript')) {
+    let root = ns.children.length ? ns : null;
+    if (!root && (ns.textContent || '').includes('<')) {
+      try {
+        root = new DOMParser().parseFromString(ns.textContent, 'text/html').body;
+      }
+      catch (e) {}
+    }
+    if (root) {
+      collector.scanFragment(root, loc, name, 'noscript');
+    }
+  }
+
+  // <template> content is inert but often declares the gallery images
+  for (const tpl of doc.querySelectorAll('template')) {
+    try {
+      collector.scanFragment(tpl.content, loc, name, 'template');
+    }
+    catch (e) {}
+  }
+
+  // generic URL-ish attributes on every element
+  for (const el of doc.querySelectorAll('*')) {
+    for (const {name: attr, src, width, density} of collector.attrImages(el, loc.href)) {
+      collector.push({
+        src,
+        page: loc.href,
+        srcsetWidth: width || undefined,
+        srcsetDensity: density || undefined,
+        meta: {
+          origin: name + ' - attr.' + attr
+        }
+      });
+    }
+  }
+
+  // <style> blocks
+  for (const style of doc.querySelectorAll('style')) {
+    for (const src of collector.cssUrls(style.textContent || '', loc.href)) {
+      collector.push({
+        src,
+        page: loc.href,
+        meta: {
+          origin: name + ' - css.style'
+        }
+      });
+    }
+  }
+
+  // attached stylesheets; cross-origin sheets throw on cssRules access
+  try {
+    for (const sheet of doc.styleSheets || []) {
+      let base = loc.href;
+      try {
+        base = sheet.href || base;
+      }
+      catch (e) {}
+      let rules = null;
+      try {
+        rules = sheet.cssRules;
+      }
+      catch (e) {
+        continue;
+      }
+      for (const rule of rules || []) {
+        for (const src of collector.cssUrls(rule.cssText || '', base)) {
+          collector.push({
+            src,
+            page: base,
+            meta: {
+              origin: name + ' - css.rules'
+            }
+          });
+        }
+      }
+    }
+  }
+  catch (e) {}
+
+  // image hints in <link> and <meta>
+  for (const link of doc.querySelectorAll('link')) {
+    const rel = (link.getAttribute('rel') || '').toLowerCase();
+    const kind = (link.getAttribute('as') || '').toLowerCase();
+    const href = link.getAttribute('href');
+    if (href && (/image[_-]?src/i.test(rel) || (kind === 'image' && rel.includes('preload')))) {
+      collector.push({
+        src: href,
+        page: loc.href,
+        meta: {
+          origin: name + ' - link.hint'
+        }
+      });
+    }
+    for (const candidate of collector.parseSrcset(link.getAttribute('imagesrcset'))) {
+      collector.push({
+        src: candidate.src,
+        page: loc.href,
+        srcsetWidth: candidate.width || undefined,
+        srcsetDensity: candidate.density || undefined,
+        meta: {
+          origin: name + ' - link.imagesrcset'
+        }
+      });
+    }
+  }
+  for (const meta of doc.querySelectorAll('meta')) {
+    const key = meta.getAttribute('property') || meta.getAttribute('name') ||
+      meta.getAttribute('itemprop') || '';
+    const content = meta.getAttribute('content') || '';
+    if (content && /^(?:og:image(?::secure_url)?|twitter:image(?::src)?|image)$/i.test(key)) {
+      collector.push({
+        src: content,
+        page: loc.href,
+        meta: {
+          origin: name + ' - meta.image'
+        }
+      });
+    }
+  }
+
+  // media element posters and embedded objects
+  for (const video of doc.querySelectorAll('video[poster]')) {
+    const poster = video.getAttribute('poster');
+    if (poster) {
+      collector.push({
+        src: poster,
+        page: loc.href,
+        meta: {
+          origin: name + ' - video.poster'
+        }
+      });
+    }
+  }
+  for (const input of doc.querySelectorAll('input[type="image" i][src]')) {
+    const src = input.getAttribute('src');
+    if (src) {
+      collector.push({
+        src,
+        page: loc.href,
+        meta: {
+          origin: name + ' - input.image'
+        }
+      });
+    }
+  }
+  for (const obj of doc.querySelectorAll('object[data],embed[src]')) {
+    const src = obj.getAttribute('data') || obj.getAttribute('src') || '';
+    const type = obj.getAttribute('type') || '';
+    if (src && (type.startsWith('image/') || collector.EXT.test(src))) {
+      collector.push({
+        src,
+        page: loc.href,
+        meta: {
+          origin: name + ' - object.embed'
+        }
+      });
+    }
+  }
+
+  // embedded JSON state
+  collector.embedded(doc, loc, name);
+};
+
+/* walk an embedded JSON structure and push image-looking string values */
+collector.scanJson = function(value, opts) {
+  // strong keys accept absolute URLs without a file extension
+  const STRONG = /(?:image|img|thumb|poster|cover|photo|picture|avatar|preview)/i;
+  const KEY = /(?:image|img|thumb|poster|cover|photo|picture|src|url|file|contenturl|media|background|preview|avatar|hero|banner)/i;
+  const SKIP = /^(?:initiali18nstore|i18n|messages|translations|locales|dictionary|strings|texts)$/;
+  let count = 0;
+
+  const walk = (v, key, depth) => {
+    if (count > 50000 || depth > 24) {
+      return;
+    }
+    count += 1;
+
+    if (typeof v === 'string') {
+      let s = v.trim();
+      if (!s || s.length > 2000 || /\s/.test(s) || s.startsWith('<')) {
+        return;
+      }
+      // JSON-in-string and HTML entity escapes
+      if (s.includes('\\u002F') || s.includes('\\u002f')) {
+        s = s.replace(/\\u002[fF]/g, '/');
+      }
+      if (s.includes('\\/')) {
+        s = s.replace(/\\\//g, '/');
+      }
+      if (s.includes('&')) {
+        s = s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x2F;/gi, '/');
+      }
+
+      if (/^data:image\//i.test(s)) {
+        collector.push({src: s, page: opts.base, meta: {origin: opts.origin}});
+        return;
+      }
+
+      const forced = KEY.test(key || '');
+      const strong = STRONG.test(key || '');
+      const absolute = /^(?:https?:)?\/\//i.test(s);
+      const rooted = s.startsWith('/');
+
+      // only the path part counts; ".com" in a host is not an extension
+      const pathLike = () => {
+        try {
+          const u = new URL(s, opts.base);
+          return collector.EXT.test(u.pathname + u.search + u.hash);
+        }
+        catch (e) {
+          return false;
+        }
+      };
+
+      if (absolute || rooted) {
+        if (pathLike() || (strong && /^https?:\/\//i.test(s))) {
+          collector.push({src: s, page: opts.base, meta: {origin: opts.origin}});
+        }
+        return;
+      }
+
+      // a bare file name next to an image-ish key, e.g. "filename": "cover.jpg"
+      if (forced && collector.EXT.test(s) && s.includes(':') === false) {
+        collector.push({src: s, page: opts.base, meta: {origin: opts.origin}});
+      }
+
+      return;
+    }
+
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        walk(item, key, depth + 1);
+      }
+    }
+    else if (v && typeof v === 'object') {
+      const keys = Object.keys(v);
+      // an image entry with known dimensions; the size probe is not needed
+      const urlKey = keys.find(k => /^(?:url|src|href|file|image|img)$/i.test(k) &&
+        typeof v[k] === 'string' && v[k].trim());
+      const w = v[keys.find(k => /^width$/i.test(k))];
+      const h = v[keys.find(k => /^height$/i.test(k))];
+      if (urlKey && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        collector.push({
+          src: v[urlKey],
+          width: w,
+          height: h,
+          page: opts.base,
+          meta: {
+            origin: opts.origin
+          }
+        });
+      }
+
+      for (const k of keys) {
+        if (SKIP.test(k.toLowerCase())) {
+          continue;
+        }
+        walk(v[k], k, depth + 1);
+      }
+    }
+  };
+
+  walk(value, '', 0);
+};
+
+/* parse embedded JSON state of well-known sources only; the content must be
+   valid JSON, script text is never searched for JSON fragments */
+collector.embedded = function(doc, loc, name) {
+  const opts = {
+    base: loc.href,
+    origin: name + ' - json.state'
+  };
+
+  const SELECTOR = [
+    'script[type="application/json"]',
+    'script[type="application/ld+json"]',
+    'script#__NEXT_DATA__',
+    'script#__NUXT__',
+    'script#__APOLLO_STATE__',
+    'script#__INITIAL_STATE__',
+    'script#__PRELOADED_STATE__',
+    'script#__REMOTE_DATA__',
+    'script#__INITIAL_PROPS__'
+  ].join(',');
+
+  for (const script of doc.querySelectorAll(SELECTOR)) {
+    const text = script.textContent || '';
+    if (!text || text.length > 3 * 1024 * 1024) {
+      continue;
+    }
+    try {
+      collector.scanJson(JSON.parse(text), opts);
+    }
+    catch (e) {}
+  }
 };
 
 /* collect images */
@@ -460,6 +950,15 @@ collector.inspect = async function(doc, loc, name, policies) {
           type: 'skipped'
         }
       });
+    }
+  }
+  // find images in inert content, generic attributes, CSS and embedded JSON; part 5
+  for (const doc of docs) {
+    try {
+      collector.extras(doc, loc, name);
+    }
+    catch (e) {
+      console.warn('cannot scan extras', e);
     }
   }
   const extract = content => {
