@@ -15,6 +15,36 @@ self.utils = {
       .replace(/[`~!@#$%^&*()|+=?;:'",.<>{}[\]]/gi, '-')
       .replace(/[\\/]/gi, '_');
   },
+  /* assign dense gallery order from per-frame discovery positions */
+  order(images) {
+    const groups = Map.groupBy(images, img => img.frameId);
+    const frames = [...groups.keys()].sort((a, b) => {
+      if (typeof a === 'number' && typeof b === 'number') {
+        return a - b;
+      }
+      if (typeof a === 'number') {
+        return -1;
+      }
+      if (typeof b === 'number') {
+        return 1;
+      }
+      return 0;
+    });
+    const ordered = [];
+    let nextOrder = 0;
+    for (const frame of frames) {
+      const group = groups.get(frame).toSorted((a, b) => {
+        const aPosition = Number.isFinite(a.position) ? a.position : Number.MAX_SAFE_INTEGER;
+        const bPosition = Number.isFinite(b.position) ? b.position : Number.MAX_SAFE_INTEGER;
+        return aPosition - bPosition;
+      });
+      for (const img of group) {
+        img.order = nextOrder++;
+        ordered.push(img);
+      }
+    }
+    return ordered;
+  },
   /* true when the URL embeds another URL in its path (image proxy) */
   proxied(src) {
     try {

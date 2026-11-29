@@ -136,19 +136,7 @@ function build() {
 
   filename = custom ? custom + '/' + filename : filename;
 
-  const images = filtered();
-  // sort images
-  const stats = {};
-  for (const img of images) {
-    stats[img.frameId] = (stats[img.frameId] || 0) + 1;
-  }
-  const keys = Object.keys(stats).map(Number);
-  for (const img of images) {
-    const p = keys.indexOf(img.frameId);
-    const offset = keys.slice(0, p).reduce((p, c) => p + stats[c], 0);
-    img.order = offset + img.position;
-  }
-  images.sort((a, b) => a.order - b.order);
+  const images = utils.order(filtered());
   // fix filename
   for (const img of images) {
     img.filename = img.filename.replace('__ORDER__', img.order);
