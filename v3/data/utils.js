@@ -45,6 +45,19 @@ self.utils = {
     }
     return ordered;
   },
+  /* gallery rename: [#=N] numbers the selection from N, every other placeholder works as in the main panel mask */
+  numbered(images, pattern) {
+    const start = /\[#=*(\d*)\]/.exec(pattern);
+    const offset = start ? Number(start[1]) : 1;
+    const width = String(offset + images.length + 1).length;
+    const indices = {};
+
+    return images.map((img, i) => {
+      // substitute before guess(), whose sanitizing would turn "[#=1]" into "--1-"
+      const mask = pattern.replace(/\[#=*\d*\]/g, String(i + offset).padStart(width, '0'));
+      return self.utils.guess(img, mask, true, indices).filename.replace('__ORDER__', img.order);
+    });
+  },
   /* true when the URL embeds another URL in its path (image proxy) */
   proxied(src) {
     try {

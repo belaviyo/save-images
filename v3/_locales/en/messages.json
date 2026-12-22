@@ -23,6 +23,9 @@
   "gallery_rename": {
     "message": "Rename"
   },
+  "gallery_pattern": {
+    "message": "Name pattern for the selected images. [#=N] counts them from N, padded with zeros. All File Mask keywords of the main panel work too: [name], [extension], [type], [disposition], [order], [index], [alt], [custom=id]"
+  },
   "gallery_bg_title": {
     "message": "Preview background for transparent images"
   },
