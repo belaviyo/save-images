@@ -333,7 +333,9 @@ document.addEventListener('input', e => {
 {
   const init = r => {
     resp = r;
-    Object.values(resp.images).forEach(obj => {
+    // natural order by name: numbers compare by value, so 0001 < 20 < 120
+    const {compare} = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+    Object.values(resp.images).sort((a, b) => compare(a.filename, b.filename)).forEach(obj => {
       const clone = document.importNode(t.content, true);
       const img = clone.querySelector('img');
       img.src = obj.src;
