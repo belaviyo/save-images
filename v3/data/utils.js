@@ -90,10 +90,8 @@ self.utils = {
       return '';
     }
   },
-  /* guess file-name */
-  guess(img, mask, noType = true) {
-    const indices = {};
-
+  /* guess file-name; "indices" counts names across calls, so the caller passes the same object for one image set */
+  guess(img, mask, noType = true, indices = {}) {
     const {disposition, type, src, page, size} = img;
 
     let name = img.name || '';
