@@ -128,27 +128,11 @@ document.addEventListener('click', e => {
 
   if (cmd === 'rename') {
     const pattern = document.getElementById('pattern').value;
-    let offset = /\[#=*(\d*)\]/.exec(pattern);
-    if (offset && offset.length && isNaN(offset[1]) === false) {
-      offset = Number(offset[1]);
-    }
-    else {
-      offset = 1;
-    }
-
-    const entries = [...document.querySelectorAll('.entry :checked')];
-    const o = -1 * String(offset + entries.length + 1).length;
-    entries.forEach((e, i) => {
-      const input = e.closest('label').querySelector('input[type=text]');
-      let index = input.value.lastIndexOf('.');
-      if (index === -1) {
-        index = input.value.length;
-      }
-      const extension = (input.value.slice(index) || '').slice(0, 10);
-      const name = pattern
-        .replace(/\[#=*\d*\]/gi, ('000000' + (i + offset)).slice(o))
-        .replace(/\[extension\]/gi, extension);
-      input.value = name;
+    const labels = [...document.querySelectorAll('.entry :checked')].map(e => e.closest('label'));
+    const names = utils.numbered(labels.map(label => label.info), pattern);
+    labels.forEach((label, i) => {
+      const input = label.querySelector('input[type=text]');
+      input.value = names[i];
       input.dispatchEvent(new Event('input'));
     });
   }

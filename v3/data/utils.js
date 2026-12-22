@@ -45,6 +45,19 @@ self.utils = {
     }
     return ordered;
   },
+  /* gallery rename: [#=N] numbers the selection from N, every other placeholder works as in the main panel mask */
+  numbered(images, pattern) {
+    const start = /\[#=*(\d*)\]/.exec(pattern);
+    const offset = start ? Number(start[1]) : 1;
+    const width = String(offset + images.length + 1).length;
+    const indices = new Map();
+
+    return images.map((img, i) => {
+      // substitute before guess(), whose sanitizing would turn "[#=1]" into "--1-"
+      const mask = pattern.replace(/\[#=*\d*\]/g, String(i + offset).padStart(width, '0'));
+      return self.utils.guess(img, mask, true, indices).filename.replace('__ORDER__', img.order);
+    });
+  },
   /* true when the URL embeds another URL in its path (image proxy) */
   proxied(src) {
     try {
@@ -90,7 +103,7 @@ self.utils = {
       return '';
     }
   },
-  /* guess file-name; "indices" counts names across calls, so the caller passes the same object for one image set */
+  /* guess file-name; "indices" counts names across calls, so the caller passes the same Map for one image set */
   guess(img, mask, noType = true, indices = new Map()) {
     const {disposition, type, src, page, size} = img;
 
@@ -181,7 +194,7 @@ self.utils = {
 
     // apply masking
     let filename = (mask || '[name][extension]');
-    filename = filename.split('[extension]').map(str => {
+    filename = filename.split(/\[extension\]/gi).map(str => {
       str = str
         .replace(/\[name\]/gi, name + (count === 1 ? '' : '-' + count))
         .replace(/\[type\]/gi, type || '')
