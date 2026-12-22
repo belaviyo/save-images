@@ -34,6 +34,10 @@ self.progress = value => {
 };
 
 chrome.runtime.onMessage.addListener((request, sender) => {
+  // the collector reports its scan with the same command; only download progress drives this bar
+  if (request.cmd === 'progress' && !request.download) {
+    return;
+  }
   const isDetached = window.top === window;
   if (self.isFirefox) { // on Firefox only accept proxied requests from worker
     if (sender.tab && !(isDetached && request.cmd === 'progress')) {

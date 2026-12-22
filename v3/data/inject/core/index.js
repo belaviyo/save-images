@@ -332,6 +332,12 @@ const progress = value => {
     gallery.contentWindow.progress(value);
   }
   catch (e) {}
+  // a detached gallery runs in its own tab and only learns the progress by message
+  chrome.runtime.sendMessage({
+    cmd: 'progress',
+    download: true,
+    value
+  }).catch(() => {});
 };
 
 const perform = async (request, one) => {
