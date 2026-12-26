@@ -91,7 +91,7 @@ self.utils = {
     }
   },
   /* guess file-name; "indices" counts names across calls, so the caller passes the same object for one image set */
-  guess(img, mask, noType = true, indices = {}) {
+  guess(img, mask, noType = true, indices = new Map()) {
     const {disposition, type, src, page, size} = img;
 
     let name = img.name || '';
@@ -176,23 +176,19 @@ self.utils = {
       name = decodeURIComponent(name);
     }
 
-    if (name in indices) {
-      indices[name] += 1;
-    }
-    else {
-      indices[name] = 1;
-    }
+    const count = (indices.get(name) || 0) + 1;
+    indices.set(name, count);
 
     // apply masking
     let filename = (mask || '[name][extension]');
     filename = filename.split('[extension]').map(str => {
       str = str
-        .replace(/\[name\]/gi, name + (indices[name] === 1 ? '' : '-' + indices[name]))
+        .replace(/\[name\]/gi, name + (count === 1 ? '' : '-' + count))
         .replace(/\[type\]/gi, type || '')
         .replace(/\[disposition\]/gi, disposition || '')
         .replace(/\[alt\]/gi, img.alt || '')
         .replace(/\[order\]/gi, '__ORDER__') // order is not yet resolved
-        .replace(/\[index\]/gi, indices[name])
+        .replace(/\[index\]/gi, count)
         .replace(/\[custom=[^\]]+\]/gi, img.custom);
 
       // make sure filename is acceptable

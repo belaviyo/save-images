@@ -128,7 +128,7 @@ const domain = elements.save.directory.value = new URL(args.get('href')).hostnam
 const title = args.get('title') || 'Unknown Page Title';
 
 const images = {};
-const indices = {}; // name counts for the [index] keyword and "-N" suffix of [name]
+const indices = new Map(); // name counts for the [index] keyword and "-N" suffix of [name]
 let total = 0;
 
 function build() {

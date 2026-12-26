@@ -11,7 +11,7 @@
 
 /* guess file-name */
 function guess(img, mask, noType = true) {
-  const indices = {};
+  const indices = Object.create(null);
 
   const {disposition, type, src, page, size} = img;
 
