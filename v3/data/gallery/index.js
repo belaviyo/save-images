@@ -33,6 +33,211 @@ self.progress = value => {
   progress.value = progress.max - value;
 };
 
+let saving = false;
+const updateButtons = () => {
+  const n = document.querySelectorAll('.entry :checked').length;
+  copy.disabled = rename.disabled = saving || n === 0;
+  download.disabled = saving ? false : n === 0;
+  if (saving) {
+    download.dataset.cmd = 'cancel';
+    download.value = chrome.i18n.getMessage('ui_cancel') || 'Cancel';
+  }
+  else {
+    download.dataset.cmd = 'download';
+    download.value = (chrome.i18n.getMessage('gallery_download') || 'Download') + (n ? ` (${n})` : '');
+  }
+};
+self.downloadState = busy => {
+  saving = Boolean(busy);
+  updateButtons();
+  if (!saving) {
+    progress.dataset.visible = false;
+  }
+};
+
+const send = fn => new Promise((resolve, reject) => {
+  let settled = false;
+  const finish = (value, error) => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    if (error) {
+      reject(error);
+    }
+    else {
+      resolve(value);
+    }
+  };
+  try {
+    const p = fn(value => {
+      const error = chrome.runtime.lastError;
+      if (error) {
+        finish(null, Error(error.message));
+      }
+      else {
+        finish(value);
+      }
+    });
+    if (p && typeof p.then === 'function') {
+      p.then(value => finish(value), error => finish(null, error));
+    }
+  }
+  catch (e) {
+    finish(null, e);
+  }
+});
+
+const resolveZip = () => {
+  if (window.top !== window) {
+    try {
+      const ui = window.parent.ui.contentWindow;
+      if (ui && typeof ui.resolveZip === 'function') {
+        return Promise.resolve(Boolean(ui.resolveZip()));
+      }
+    }
+    catch (e) {}
+    return Promise.resolve(true);
+  }
+  const read = r => {
+    if (typeof r === 'boolean') {
+      return r;
+    }
+    if (r && typeof r.zip === 'boolean') {
+      return r.zip;
+    }
+    throw Error('Cannot resolve download mode');
+  };
+  const viaWorker = () => send(cb => chrome.runtime.sendMessage({
+    cmd: 'gallery-resolve-zip',
+    tabId
+  }, cb)).then(read);
+  if (chrome.tabs && chrome.tabs.sendMessage) {
+    return send(cb => chrome.tabs.sendMessage(tabId, {
+      cmd: 'resolve-zip',
+      tabId
+    }, cb)).then(read).catch(viaWorker);
+  }
+  return viaWorker();
+};
+
+const cancelSave = () => {
+  const isDetached = window.top === window;
+  if (!isDetached) {
+    if (parent && typeof parent.cancel === 'function') {
+      return Promise.resolve(Boolean(parent.cancel()));
+    }
+    return Promise.resolve(false);
+  }
+  const viaWorker = () => send(cb => chrome.runtime.sendMessage({
+    cmd: 'gallery-cancel',
+    tabId
+  }, cb)).then(r => {
+    if (r && typeof r === 'object' && r.error) {
+      throw Error(r.error);
+    }
+    return Boolean(r);
+  });
+  if (chrome.tabs && chrome.tabs.sendMessage) {
+    return send(cb => chrome.tabs.sendMessage(tabId, {
+      cmd: 'cancel-save',
+      tabId
+    }, cb)).then(r => Boolean(r)).catch(viaWorker);
+  }
+  return viaWorker();
+};
+
+const sendSave = payload => {
+  const isDetached = window.top === window;
+  if (!isDetached && parent && typeof parent.save === 'function') {
+    const p = parent.save(payload);
+    if (p && typeof p.catch === 'function') {
+      p.catch(e => {
+        self.downloadState(false);
+        notify(e.message || String(e));
+      });
+    }
+  }
+  else if (isDetached) {
+    // detached: forward to host tab's core.save via direct or worker proxy
+    if (chrome.tabs && chrome.tabs.sendMessage) {
+      try {
+        const p = chrome.tabs.sendMessage(tabId, payload);
+        if (p && typeof p.catch === 'function') {
+          p.then(r => {
+            if (r && r.error) {
+              self.downloadState(false);
+              notify(r.error);
+            }
+          }).catch(async e => {
+            // direct failed - try worker proxy as fallback
+            if (chrome.runtime && chrome.runtime.sendMessage) {
+              try {
+                const r = await chrome.runtime.sendMessage({
+                  cmd: 'gallery-save',
+                  tabId,
+                  request: payload
+                });
+                if (r && r.error) {
+                  self.downloadState(false);
+                  notify(r.error);
+                }
+              }
+              catch (err) {
+                self.downloadState(false);
+                notify(err.message || String(err));
+              }
+            }
+            else {
+              self.downloadState(false);
+              notify(e.message || String(e));
+            }
+          });
+        }
+      }
+      catch (e) {
+        if (chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage({
+            cmd: 'gallery-save',
+            tabId,
+            request: payload
+          }).catch(err => {
+            self.downloadState(false);
+            notify(err.message || String(err));
+          });
+        }
+        else {
+          self.downloadState(false);
+          notify(e.message || String(e));
+        }
+      }
+    }
+    else if (chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({
+        cmd: 'gallery-save',
+        tabId,
+        request: payload
+      }).then(r => {
+        if (r && r.error) {
+          self.downloadState(false);
+          notify(r.error);
+        }
+      }).catch(e => {
+        self.downloadState(false);
+        notify(e.message || String(e));
+      });
+    }
+    else {
+      self.downloadState(false);
+      notify('Cannot download from detached view: extension APIs unavailable');
+    }
+  }
+  else {
+    self.downloadState(false);
+    notify('Cannot download: parent not available');
+  }
+};
+
 chrome.runtime.onMessage.addListener((request, sender) => {
   // the collector reports its scan with the same command; only download progress drives this bar
   if (request.cmd === 'progress' && !request.download) {
@@ -48,6 +253,16 @@ chrome.runtime.onMessage.addListener((request, sender) => {
       return;
     }
     self.progress(request.value);
+    return;
+  }
+  if (request.cmd === 'save-state') {
+    if (!isDetached || request.tabId !== tabId) {
+      return;
+    }
+    if (sender.tab && sender.tab.id !== tabId) {
+      return;
+    }
+    self.downloadState(request.busy);
     return;
   }
   if (self.isFirefox) { // on Firefox only accept proxied requests from worker
@@ -126,6 +341,18 @@ document.addEventListener('click', e => {
     }
   }
 
+  if (cmd === 'cancel') {
+    cancelSave().then(ok => {
+      if (ok === false) {
+        self.downloadState(false);
+      }
+    }).catch(e => {
+      self.downloadState(false);
+      notify(e.message || String(e));
+    });
+    last = target;
+    return;
+  }
   if (cmd === 'rename') {
     const pattern = document.getElementById('pattern').value;
     const labels = [...document.querySelectorAll('.entry :checked')].map(e => e.closest('label'));
@@ -194,79 +421,22 @@ document.addEventListener('click', e => {
       progress.dataset.visible = true;
       progress.max = images.length;
 
-      const payload = {
-        cmd: 'save-images',
-        custom: resp.custom,
-        parent: resp.parent,
-        filename: resp.filename,
-        images,
-        saveAs: resp.saveAs,
-        zip: resp.zip,
-        tabId
-      };
-      if (!isDetached && parent && typeof parent.save === 'function') {
-        parent.save(payload);
-      }
-      else if (isDetached) {
-        // detached: forward to host tab's core.save via direct or worker proxy
-        if (chrome.tabs && chrome.tabs.sendMessage) {
-          try {
-            const p = chrome.tabs.sendMessage(tabId, payload);
-            if (p && typeof p.catch === 'function') {
-              p.catch(async e => {
-                // direct failed - try worker proxy as fallback
-                if (chrome.runtime && chrome.runtime.sendMessage) {
-                  try {
-                    const r = await chrome.runtime.sendMessage({
-                      cmd: 'gallery-save',
-                      tabId,
-                      request: payload
-                    });
-                    if (r && r.error) {
-                      notify(r.error);
-                    }
-                  }
-                  catch (err) {
-                    notify(err.message || String(err));
-                  }
-                }
-                else {
-                  notify(e.message || String(e));
-                }
-              });
-            }
-          }
-          catch (e) {
-            if (chrome.runtime && chrome.runtime.sendMessage) {
-              chrome.runtime.sendMessage({
-                cmd: 'gallery-save',
-                tabId,
-                request: payload
-              }).catch(err => notify(err.message || String(err)));
-            }
-            else {
-              notify(e.message || String(e));
-            }
-          }
-        }
-        else if (chrome.runtime && chrome.runtime.sendMessage) {
-          chrome.runtime.sendMessage({
-            cmd: 'gallery-save',
-            tabId,
-            request: payload
-          }).then(r => {
-            if (r && r.error) {
-              notify(r.error);
-            }
-          }).catch(e => notify(e.message || String(e)));
-        }
-        else {
-          notify('Cannot download from detached view: extension APIs unavailable');
-        }
-      }
-      else {
-        notify('Cannot download: parent not available');
-      }
+      resolveZip().then(zip => {
+        self.downloadState(true);
+        sendSave({
+          cmd: 'save-images',
+          custom: resp.custom,
+          parent: resp.parent,
+          filename: resp.filename,
+          images,
+          saveAs: resp.saveAs,
+          zip,
+          tabId
+        });
+      }).catch(e => {
+        self.downloadState(false);
+        notify(e.message || String(e));
+      });
     }
     else {
       const links = images.map(o => o.src);
@@ -314,12 +484,7 @@ document.addEventListener('click', e => {
   last = target;
 });
 
-document.addEventListener('change', () => {
-  copy.disabled = rename.disabled = download.disabled = document.querySelector('.entry :checked') === null;
-
-  const n = document.querySelectorAll('.entry :checked').length;
-  download.value = 'Download' + (n ? ` (${n})` : '');
-});
+document.addEventListener('change', updateButtons);
 // make sure the user-defined name is used for the filename
 document.addEventListener('input', e => {
   e.target.dataset.modified = e.target.value ? true : false;

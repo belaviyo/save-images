@@ -131,6 +131,15 @@ const images = {};
 const indices = new Map(); // name counts for the [index] keyword and "-N" suffix of [name]
 let total = 0;
 
+function resolveZip() {
+  let zip = !elements.group.zip.checked;
+  if (zip === false && elements.counter.save.value > Number(elements.prefs.zip.value)) {
+    zip = vconfirm('Downloading more than 15 images separately is not recommended. Should I download them as a ZIP archive?');
+  }
+  return zip;
+}
+self.resolveZip = resolveZip;
+
 function build() {
   const custom = elements.save.directory.value.replace(/[\\\\/:*?"<>|]/g, '_');
   let filename = utils.rename(elements.save.filename.value.replace(/\.zip/g, '')) + '.zip';
@@ -147,14 +156,7 @@ function build() {
     filename,
     parent: elements.group.parent.checked ? title?.replace(/\//g, '_') : undefined,
     images,
-    saveAs: elements.save.dialog.checked,
-    get zip() {
-      let zip = !elements.group.zip.checked;
-      if (zip === false && elements.counter.save.value > Number(elements.prefs.zip.value)) {
-        zip = vconfirm('Downloading more than 15 images separately is not recommended. Should I download them as a ZIP archive?');
-      }
-      return zip;
-    }
+    saveAs: elements.save.dialog.checked
   };
 }
 
@@ -373,6 +375,14 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
   // open gallery view on a separate window
   if (request.cmd === 'build') {
     response(build());
+    return;
+  }
+  // detached gallery resolves the download mode at click time
+  if (request.cmd === 'resolve-zip') {
+    response({
+      zip: resolveZip()
+    });
+    return;
   }
   // dimensions forwarded from detached gallery
   if ((request.cmd === 'gallery-meta' || request.cmd === 'meta') && request.src) {
@@ -588,7 +598,8 @@ document.addEventListener('click', e => {
       directory: cmd === 'save-dir',
       mask: elements.files.mask.value,
       noType: elements.type.noType.checked,
-      readme: elements.group.readme.checked
+      readme: elements.group.readme.checked,
+      zip: resolveZip()
     });
     // length after filtering
     const len = elements.counter.save.value;

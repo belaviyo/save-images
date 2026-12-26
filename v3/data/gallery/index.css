@@ -29,39 +29,30 @@ body > span {
 
 #toolbar {
   padding: 5px;
-  display: grid;
-  grid-template-columns: repeat(7, min-content) 1fr min-content;
-  grid-column-gap: 2px;
-  grid-row-gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 2px;
 }
 
-@media screen and (max-width: 600px) {
-  #toolbar {
-    grid-template-columns: repeat(5, 1fr);
-  }
-  #pattern {
-    grid-column-start: 3;
-    grid-column-end: 5;
-  }
+#toolbar > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
-@media screen and (max-width: 400px) {
-  #toolbar {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  #background {
-    grid-column-start: 1;
-    grid-column-end: 3;
-  }
-  #pattern {
-    grid-column-end: 3;
-    grid-column-start: 1;
-  }
-  input[data-cmd="rename"] {
-    grid-column-end: 3;
-    grid-column-start: 2;
-  }
+#toolbar input[type=button] {
+  flex: 0 1 auto;
+  min-width: min(48px, 100%);
 }
+
+#background {
+  flex: 0 1 auto;
+}
+
+#pattern {
+  flex: 1 1 140px;
+}
+
 #toolbar input,
 #toolbar select {
   box-sizing: border-box;

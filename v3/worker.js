@@ -481,6 +481,11 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
 
     return true;
   }
+  else if (request.cmd === 'cancel-downloads') {
+    const ids = Array.isArray(request.ids) ? request.ids.filter(id => typeof id === 'number' && isNaN(id) === false) : [];
+    Promise.allSettled(ids.map(id => chrome.downloads.cancel(id))).then(() => response(true)).catch(() => response(false));
+    return true;
+  }
   else if (request.cmd === 'open-gallery') {
     try {
       const u = new URL(request.url);
@@ -517,6 +522,39 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
     }
     else {
       // response will be sent via callback below if not promise-based
+      response({error: 'tabs.sendMessage not available'});
+    }
+    return true;
+  }
+  else if (request.cmd === 'gallery-resolve-zip') {
+    if (!request.tabId || isNaN(request.tabId)) {
+      response({error: 'Invalid tabId'});
+      return true;
+    }
+    const p = chrome.tabs.sendMessage(request.tabId, {
+      cmd: 'resolve-zip'
+    });
+    if (p && typeof p.then === 'function') {
+      p.then(r => response(r)).catch(e => response({error: e.message}));
+    }
+    else {
+      response({error: 'tabs.sendMessage not available'});
+    }
+    return true;
+  }
+  else if (request.cmd === 'gallery-cancel') {
+    if (!request.tabId || isNaN(request.tabId)) {
+      response({error: 'Invalid tabId'});
+      return true;
+    }
+    const p = chrome.tabs.sendMessage(request.tabId, {
+      cmd: 'cancel-save',
+      tabId: request.tabId
+    });
+    if (p && typeof p.then === 'function') {
+      p.then(r => response(r)).catch(e => response({error: e.message}));
+    }
+    else {
       response({error: 'tabs.sendMessage not available'});
     }
     return true;
@@ -601,7 +639,7 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
       request.images.forEach(o => o.frameId = sender.frameId);
       chrome.tabs.sendMessage(sender.tab.id, request);
     }
-    else if (['progress', 'links', 'new-frame', 'alternative-image-may-work', 'state'].includes(request.cmd)) {
+    else if (['progress', 'links', 'new-frame', 'alternative-image-may-work', 'state', 'save-state'].includes(request.cmd)) {
       chrome.tabs.sendMessage(sender.tab.id, request);
     }
     /* send to the provided frame */

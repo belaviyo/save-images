@@ -6,12 +6,49 @@ const ui = document.getElementById('ui');
 const gallery = document.getElementById('gallery');
 self.isFirefox = navigator.userAgent.includes('Firefox');
 
+const abortError = () => {
+  const e = new Error('Download cancelled');
+  e.name = 'AbortError';
+  return e;
+};
+const isAbortError = e => e && e.name === 'AbortError';
+
+let active = null;
+
+const cancelDownloads = async ids => {
+  ids = (ids || []).filter(id => typeof id === 'number' && isNaN(id) === false);
+  if (ids.length === 0) {
+    return;
+  }
+  if (chrome.downloads && chrome.downloads.cancel) {
+    await Promise.allSettled(ids.map(id => Promise.resolve().then(() => chrome.downloads.cancel(id))));
+    return;
+  }
+  try {
+    await runtime.sendMessage({
+      cmd: 'cancel-downloads',
+      ids
+    }, 'worker');
+  }
+  catch (e) {}
+};
+
+self.cancel = () => {
+  if (!active) {
+    return false;
+  }
+  active.controller.abort();
+  cancelDownloads([...active.downloads]);
+  return true;
+};
+
 class ZIP {
   constructor() {
     this.indices = {};
   }
-  async perform(request) {
+  async perform(request, signal) {
     const zip = new InZIP();
+    let url;
     try {
       // Leading directory
       const parent = request.parent;
@@ -32,33 +69,61 @@ ${request.images.map(e => e.filename + ', ' + e.src).join('\n')}
       }
 
       await perform(request, async (filename, image) => {
+        if (signal && signal.aborted) {
+          throw abortError();
+        }
         let content;
         try {
-          content = await get(image);
+          content = await get(image, 'ab', signal);
         }
         catch (e) {
+          if (isAbortError(e)) {
+            throw e;
+          }
           content = await new Blob([image.src + '\n\nCannot download image; ' + e.message]).arrayBuffer();
           filename += '.txt';
         }
+        if (signal && signal.aborted) {
+          throw abortError();
+        }
         const u = new Uint8Array(content);
         return zip.add([parent, filename], u);
-      });
+      }, signal);
+
+      if (signal && signal.aborted) {
+        return null;
+      }
 
       const blob = await zip.blob();
+      if (signal && signal.aborted) {
+        return null;
+      }
       this.indices = {};
 
-      const url = URL.createObjectURL(blob);
+      url = URL.createObjectURL(blob);
       const id = await nd({
         url,
         filename: request.filename,
         conflictAction: 'uniquify',
         saveAs: request.saveAs
       });
+      if (signal && signal.aborted) {
+        await cancelDownloads([id]);
+        URL.revokeObjectURL(url);
+        url = null;
+        return null;
+      }
 
       // the caller keeps the blob URL alive until the download is over
       return {id, url, size: blob.size};
     }
     catch (e) {
+      if (isAbortError(e)) {
+        return null;
+      }
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
       diagnostics.add({
         mode: 'zip',
         error: e.message || String(e)
@@ -290,7 +355,10 @@ const waitForDownloads = async ids => {
 };
 
 /* get content from frame if failed get from extension's context */
-const get = async (o, type = 'ab') => {
+const get = async (o, type = 'ab', signal) => {
+  if (signal && signal.aborted) {
+    throw abortError();
+  }
   let href = o.src;
 
   // skip datauri
@@ -304,6 +372,9 @@ const get = async (o, type = 'ab') => {
       capture: false,
       type: navigator.userAgent.includes('Firefox') ? 'datauri' : 'blob' // Firefox does not accept blob://
     }, 'page', options);
+    if (signal && signal.aborted) {
+      throw abortError();
+    }
     if (href.error) {
       throw Error(href.error);
     }
@@ -311,13 +382,16 @@ const get = async (o, type = 'ab') => {
 
   if (type === 'ab') {
     try {
-      const r = await fetch(href);
+      const r = await fetch(href, signal ? {signal} : undefined);
       const o = await r.arrayBuffer();
       URL.revokeObjectURL(href);
       return o;
     }
     catch (e) {
-      const r = await fetch(o.src);
+      if (isAbortError(e) || (signal && signal.aborted)) {
+        throw abortError();
+      }
+      const r = await fetch(o.src, signal ? {signal} : undefined);
       return r.arrayBuffer();
     }
   }
@@ -347,7 +421,43 @@ const progress = value => {
   catch (e) {}
 };
 
-const perform = async (request, one) => {
+const downloadState = busy => {
+  try {
+    gallery.contentWindow.downloadState(busy);
+  }
+  catch (e) {}
+  try {
+    const p = runtime.sendMessage({
+      cmd: 'save-state',
+      busy,
+      tabId: runtime.tabId
+    }, 'worker');
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
+  }
+  catch (e) {}
+};
+
+const delay = (ms, signal) => new Promise(resolve => {
+  if (signal && signal.aborted) {
+    return resolve();
+  }
+  let timer;
+  const done = () => {
+    clearTimeout(timer);
+    if (signal) {
+      signal.removeEventListener('abort', done);
+    }
+    resolve();
+  };
+  timer = setTimeout(done, ms);
+  if (signal) {
+    signal.addEventListener('abort', done, {once: true});
+  }
+});
+
+const perform = async (request, one, signal) => {
   const indices = {};
   const results = [];
 
@@ -357,12 +467,15 @@ const perform = async (request, one) => {
   });
 
   for (let n = 0; n < request.images.length; n += prefs['download-number']) {
+    if (signal && signal.aborted) {
+      break;
+    }
     button.badge((n / request.images.length * 100).toFixed(0) + '%');
     progress(request.images.length - n);
 
     const settled = await Promise.allSettled([...new Array(prefs['download-number'])].map(async (d, i) => {
       const image = request.images[i + n];
-      if (!image) {
+      if (!image || (signal && signal.aborted)) {
         return;
       }
       // filename
@@ -381,6 +494,9 @@ const perform = async (request, one) => {
         return await one(filename, image);
       }
       catch (e) {
+        if (isAbortError(e)) {
+          throw e;
+        }
         const error = e instanceof Error ? e : Error(e && e.message ? e.message : String(e));
         error.filename = error.filename || filename;
         throw error;
@@ -393,6 +509,9 @@ const perform = async (request, one) => {
           results.push(r.value);
         }
       }
+      else if (isAbortError(r.reason)) {
+        // cancellation is not a download failure
+      }
       // one broken image must not cancel the remaining downloads
       else {
         console.warn('Download failed', r.reason);
@@ -403,7 +522,10 @@ const perform = async (request, one) => {
       }
     }
 
-    await new Promise(resolve => setTimeout(resolve, prefs['download-delay']));
+    if (signal && signal.aborted) {
+      break;
+    }
+    await delay(prefs['download-delay'], signal);
   }
   progress(0);
   button.badge('');
@@ -426,6 +548,17 @@ self.save = async (request, remove = true) => {
     console.error('unknown command');
     return;
   }
+  if (active) {
+    throw Error('A save is already in progress');
+  }
+
+  const task = {
+    controller: new AbortController(),
+    downloads: new Set()
+  };
+  active = task;
+  const signal = task.controller.signal;
+  downloadState(true);
 
   let debug = false;
   report = null;
@@ -466,26 +599,38 @@ ${request.images.map(e => e.filename + ', ' + e.src).join('\n')}
         }
 
         await perform(request, async (filename, image) => {
-          const href = await get(image, false);
+          if (signal.aborted) {
+            throw abortError();
+          }
+          const href = await get(image, false, signal);
+          if (signal.aborted) {
+            throw abortError();
+          }
           runtime.sendMessage({
             cmd: 'image-to-directory',
             href,
             filename
           }, 'page', {frameId: 0});
-        });
-        closing('done', remove);
+        }, signal);
+        closing(signal.aborted ? '' : 'done', remove);
       }
       catch (e) {
-        console.error(e);
-        self.toast(e.message, 10000, 'error');
-        ui.contentWindow.release();
+        if (isAbortError(e)) {
+          closing('', remove);
+        }
+        else {
+          console.error(e);
+          self.toast(e.message, 10000, 'error');
+          ui.contentWindow.release();
+        }
       }
     }
     // save to IndexedDB
     else if (request.zip) {
       const z = new ZIP();
-      const r = await z.perform(request);
+      const r = await z.perform(request, signal);
       if (r) {
+        task.downloads.add(r.id);
         // keep the panel and the blob URL alive until the archive is written
         const items = await waitForDownloads([r.id]);
         if (debug) {
@@ -495,11 +640,14 @@ ${request.images.map(e => e.filename + ', ' + e.src).join('\n')}
         }
         URL.revokeObjectURL(r.url);
       }
-      closing('done', remove);
+      closing(signal.aborted ? '' : 'done', remove);
     }
     // save using download manager
     else {
       const downloads = (await perform(request, async (filename, image) => {
+        if (signal.aborted) {
+          throw abortError();
+        }
         const path = request.filename.split('/');
         path.pop();
         path.push(filename);
@@ -510,9 +658,14 @@ ${request.images.map(e => e.filename + ', ' + e.src).join('\n')}
           conflictAction: 'uniquify',
           saveAs: false
         }, filename);
+        if (signal.aborted) {
+          await cancelDownloads([id]);
+          throw abortError();
+        }
+        task.downloads.add(id);
 
         return {id, filename};
-      })).filter(o => o && typeof o.id === 'number');
+      }, signal)).filter(o => o && typeof o.id === 'number');
 
       const items = await waitForDownloads(downloads.map(o => o.id));
       if (debug) {
@@ -520,22 +673,23 @@ ${request.images.map(e => e.filename + ', ' + e.src).join('\n')}
           filename: downloads[i] && downloads[i].filename
         }, item)));
       }
-      closing('done', remove);
+      closing(signal.aborted ? '' : 'done', remove);
     }
   }
   finally {
+    if (active === task) {
+      active = null;
+    }
+    downloadState(false);
     if (debug) {
       await diagnostics.save();
     }
   }
 };
 
-// handle save-images forwarded from detached gallery tab
+// handle save-images and cancel-save forwarded from detached gallery tab
 chrome.runtime.onMessage.addListener((request, sender, response) => {
-  // only handle 'save-images' delivered via tabs.sendMessage (direct from detached gallery
-  // or forwarded by worker from 'gallery-save'). Ignore 'gallery-save' runtime messages here
-  // to avoid double-saving when both worker and core receive the runtime message.
-  if (request.cmd !== 'save-images') {
+  if (request.cmd !== 'save-images' && request.cmd !== 'cancel-save') {
     return;
   }
   const payload = request;
@@ -550,6 +704,16 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
   // If sender has no url property (worker proxy), accept.
   // If senderUrl exists and is not extension scheme, ignore to avoid abuse from web pages.
   if (senderUrl && !/^(moz-extension|chrome-extension):/.test(senderUrl)) {
+    return;
+  }
+  if (request.cmd === 'cancel-save') {
+    const cancelled = self.cancel();
+    try {
+      if (response) {
+        response(cancelled);
+      }
+    }
+    catch (e) {}
     return;
   }
   self.stopping();
