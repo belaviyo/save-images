@@ -1,0 +1,3 @@
+[submodule "v3/data/inject/core/components/notification-view"]
+	path = v3/data/inject/core/components/notification-view
+	url = https://github.com/lunu-bounir/notification-view.git

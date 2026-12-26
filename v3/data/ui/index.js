@@ -128,6 +128,7 @@ const domain = elements.save.directory.value = new URL(args.get('href')).hostnam
 const title = args.get('title') || 'Unknown Page Title';
 
 const images = {};
+const indices = {}; // name counts for the [index] keyword and "-N" suffix of [name]
 let total = 0;
 
 function build() {
@@ -443,7 +444,7 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
       catch (e) {}
       img.hostname = img.hostname || 'local';
 
-      const {filename, name} = utils.guess(img, elements.files.mask.value, elements.type.noType.checked);
+      const {filename, name} = utils.guess(img, elements.files.mask.value, elements.type.noType.checked, indices);
 
       img.filename = filename;
       if (img.size) {

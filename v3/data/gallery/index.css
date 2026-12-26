@@ -186,7 +186,6 @@ input:disabled {
   opacity: 0.3;
 }
 
-body[data-top=true] [data-cmd=download],
 body[data-top=true] [data-cmd=window] {
   opacity: 0.3;
   pointer-events: none;

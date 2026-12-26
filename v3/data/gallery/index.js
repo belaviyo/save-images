@@ -34,6 +34,10 @@ self.progress = value => {
 };
 
 chrome.runtime.onMessage.addListener((request, sender) => {
+  // the collector reports its scan with the same command; only download progress drives this bar
+  if (request.cmd === 'progress' && !request.download) {
+    return;
+  }
   const isDetached = window.top === window;
   if (self.isFirefox) { // on Firefox only accept proxied requests from worker
     if (sender.tab && !(isDetached && request.cmd === 'progress')) {
@@ -333,7 +337,9 @@ document.addEventListener('input', e => {
 {
   const init = r => {
     resp = r;
-    Object.values(resp.images).forEach(obj => {
+    // natural order by name: numbers compare by value, so 0001 < 20 < 120
+    const {compare} = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+    Object.values(resp.images).sort((a, b) => compare(a.filename, b.filename)).forEach(obj => {
       const clone = document.importNode(t.content, true);
       const img = clone.querySelector('img');
       img.src = obj.src;
