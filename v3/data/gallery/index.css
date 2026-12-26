@@ -2,6 +2,7 @@ html {
   height: 100%;
 }
 body {
+  position: relative;
   font-family: "Helvetica Neue", Helvetica, sans-serif;
   font-size: 13px;
   display: flex;
@@ -31,6 +32,7 @@ body > span {
 #header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "select window close";
   align-items: stretch;
   gap: 2px;
   padding: 5px;
@@ -56,11 +58,11 @@ body > span {
 }
 
 #header input[data-cmd=window] {
-  grid-column: 2;
+  grid-area: window;
 }
 
 #header input[data-cmd=close] {
-  grid-column: 3;
+  grid-area: close;
   justify-self: end;
   width: auto;
   min-width: 0;
@@ -82,7 +84,7 @@ body > span {
 }
 
 #select-control {
-  grid-column: 1;
+  grid-area: select;
   justify-self: start;
   display: flex;
   min-width: 0;
@@ -214,8 +216,27 @@ input[type=button]:active {
 }
 
 #progress {
-  width: calc(100% - 20px);
-  margin: 2px 10px;
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  margin: 0;
+  border: 0;
+  background-color: transparent;
+  color: #0374ff;
+  appearance: none;
+  pointer-events: none;
+}
+#progress::-webkit-progress-bar {
+  background-color: transparent;
+}
+#progress::-webkit-progress-value {
+  background-color: #0374ff;
+}
+#progress::-moz-progress-bar {
+  background-color: #0374ff;
 }
 .entry {
   flex: 1 0 152px;

@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
+  <progress id="progress" value="0" max="100" data-visible=false></progress>
   <textarea id="clipboard" style="display: none;"></textarea>
   <template id="entry">
     <label class="entry">
@@ -41,7 +42,6 @@
     </span>
     <input id="download" type="button" data-cmd="download" data-i18n="gallery_download" data-i18n-value="title" value="Download (0)">
   </div>
-  <progress id="progress" value="0" max="100" flex="1" data-visible=false></progress>
   <script src="guard.js"></script>
 </body>
 </html>
