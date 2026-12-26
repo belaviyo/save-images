@@ -333,12 +333,18 @@ const progress = value => {
   }
   catch (e) {}
   // a detached gallery runs in its own tab and only learns the progress by message
-  chrome.runtime.sendMessage({
-    cmd: 'progress',
-    download: true,
-    value,
-    tabId: runtime.tabId
-  }).catch(() => {});
+  try {
+    const p = runtime.sendMessage({
+      cmd: 'progress',
+      download: true,
+      value,
+      tabId: runtime.tabId
+    }, 'worker');
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
+  }
+  catch (e) {}
 };
 
 const perform = async (request, one) => {
