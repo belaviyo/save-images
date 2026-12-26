@@ -164,6 +164,15 @@
   "ui_misc": {
     "message": "Misc"
   },
+  "ui_section_modified": {
+    "message": "Modified"
+  },
+  "ui_faq": {
+    "message": "Frequently asked questions"
+  },
+  "ui_options_page": {
+    "message": "Options"
+  },
   "ui_same_domain": {
     "message": "Only save images from the same domain/server as the selected tab's URL"
   },

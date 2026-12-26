@@ -146,6 +146,15 @@
   "ui_misc": {
     "message": "雜項"
   },
+  "ui_section_modified": {
+    "message": "已修改"
+  },
+  "ui_faq": {
+    "message": "常見問題"
+  },
+  "ui_options_page": {
+    "message": "選項"
+  },
   "ui_same_domain": {
     "message": "僅儲存與選取分頁網址相同網域/伺服器的圖片"
   },

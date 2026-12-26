@@ -22,7 +22,7 @@
 
   if (inCore) {
     (async () => {
-      for (const src of ['data/utils.js', 'data/ui/persist.js', 'data/ui/index.js']) {
+      for (const src of ['data/utils.js', 'data/ui/sections.js', 'data/ui/persist.js', 'data/ui/index.js']) {
         await load(src);
       }
       // dynamically injected scripts do not delay DOMContentLoaded; replay it
@@ -30,7 +30,10 @@
       if (document.readyState !== 'loading') {
         document.dispatchEvent(new Event('DOMContentLoaded'));
       }
-    })().catch(e => console.error(e));
+    })().catch(e => {
+      console.error(e);
+      document.body.classList.remove('sections-loading');
+    });
   }
   else {
     document.body.textContent = '';

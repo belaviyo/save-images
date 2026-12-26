@@ -124,7 +124,9 @@ const elements = {
   }
 };
 
-const domain = elements.save.directory.value = new URL(args.get('href')).hostname;
+const domain = new URL(args.get('href')).hostname;
+elements.save.directory.value = domain;
+elements.save.directory.dataset.defaultValue = domain;
 const title = args.get('title') || 'Unknown Page Title';
 
 const images = {};

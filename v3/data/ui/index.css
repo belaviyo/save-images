@@ -202,6 +202,90 @@ fieldset {
 legend {
   font-weight: bold;
 }
+fieldset[data-section] > legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+fieldset[data-section] > legend > label {
+  min-width: 0;
+}
+fieldset[data-section] > legend > input[type="checkbox"] {
+  margin: 0 1px 0 0;
+}
+.section-link {
+  font-size: 11px;
+  font-weight: normal;
+}
+.section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  line-height: 1.4;
+  text-align: start;
+  opacity: 1;
+  transition: none;
+}
+.section-toggle:active {
+  opacity: 1;
+}
+.section-chevron {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.section-toggle[aria-expanded="true"] .section-chevron {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-chevron {
+    transition: none;
+  }
+}
+.section-content[hidden] {
+  display: none;
+}
+.section-description {
+  margin: 0 0 6px;
+}
+.section-badge {
+  padding: 0 5px;
+  border-radius: 8px;
+  background-color: #fff3cd;
+  color: #6b5200;
+  font-size: 10px;
+  font-weight: normal;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+fieldset[data-section][data-state="open"] .section-badge {
+  display: none;
+}
+fieldset[data-section][data-state="closed"] .section-badge:not([hidden]) {
+  display: inline-block;
+}
+body.sections-loading #body {
+  visibility: hidden;
+}
+body.sections-loading .section-toggle {
+  pointer-events: none;
+}
 #states-container > div {
   grid-column: 1;
 }
@@ -329,6 +413,16 @@ a {
 [hbox] {
   display: flex;
   flex-direction: row;
+}
+header[hbox],
+#body > div[hbox] {
+  align-items: flex-start;
+}
+@media screen and (max-width: 600px) {
+  header[hbox],
+  #body > div[hbox] {
+    align-items: stretch;
+  }
 }
 [vbox] {
   display: flex;

@@ -30,6 +30,7 @@ const fill = () => {
     }
   }
   elements.group.accurate.dataset.checked = elements.group.accurate.checked;
+  document.dispatchEvent(new Event('settingschange'));
 };
 
 /* keep the global session rule in sync with the selected profile/setting */
@@ -161,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('click', async ({target}) => {
   const cmd = target.dataset.cmd;
   if (cmd === 'reset' && window.confirm('Are you sure you want to reset all the settings to the defaults?')) {
-    await chrome.storage.local.remove('persist');
+    await chrome.storage.local.remove(['persist', self.sections.KEY]);
     parent.button.badge('');
     await chrome.runtime.sendMessage({
       cmd: 'stop-collector',

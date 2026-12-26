@@ -134,6 +134,15 @@
   "ui_misc": {
     "message": "Vegyes"
   },
+  "ui_section_modified": {
+    "message": "Módosítva"
+  },
+  "ui_faq": {
+    "message": "Gyakran ismételt kérdések"
+  },
+  "ui_options_page": {
+    "message": "Beállítások"
+  },
   "ui_same_domain": {
     "message": "Csak a kiválasztott lap URL-címével azonos domainről/szerverről mentse a képeket"
   },
