@@ -104,10 +104,13 @@ document.getElementById('support').addEventListener('click', () => chrome.tabs.c
 
 document.getElementById('diagnostics').addEventListener('click', () => {
   chrome.storage.local.get({
-    'save-diagnostics': null
+    'save-diagnostics': null,
+    'debug-save': false
   }, prefs => {
     if (prefs['save-diagnostics'] === null) {
-      toast.textContent = 'No diagnostics recorded. Enable "Save diagnostics of the last download" and save images again.';
+      toast.textContent = prefs['debug-save'] === true ?
+        'No diagnostics recorded yet. Save images once and try again.' :
+        'No diagnostics recorded. Enable "Save diagnostics of the last download" and save images again.';
     }
     else {
       navigator.clipboard.writeText(JSON.stringify(prefs['save-diagnostics'], null, 2)).then(() => {

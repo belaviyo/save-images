@@ -16,23 +16,30 @@
       <img src="#" loading=lazy decoding='async' referrerpolicy="no-referrer">
     </label>
   </template>
+  <header id="header">
+    <span id="select-control">
+      <span>Select</span>
+      <input type="button" data-cmd="select-all" data-i18n="gallery_select_all" data-i18n-value="title" value="All">
+      <input type="button" data-cmd="select-none" data-i18n="gallery_select_none" data-i18n-value="title" value="None">
+    </span>
+    <input type="button" data-cmd="window" data-i18n="gallery_window" data-i18n-value="title" value="Detach">
+    <input type="button" data-cmd="close" value="×" title="Close">
+  </header>
   <div id="body"></div>
   <span></span>
   <div id="toolbar">
-    <input type="button" data-cmd="close" value="Close">
-    <input type="button" data-cmd="select-all" data-i18n="gallery_select_all" data-i18n-value="title" value="Sel: All">
-    <input type="button" data-cmd="select-none" data-i18n="gallery_select_none" data-i18n-value="title" value="Sel: None">
-    <input type="button" data-cmd="download" data-i18n="gallery_download" data-i18n-value="title" value="Download">
     <input type="button" data-cmd="copy" data-i18n="gallery_copy" data-i18n-value="title" value="Copy">
-    <input type="button" data-cmd="window" data-i18n="gallery_window" data-i18n-value="title" value="Detach">
     <select id="background" data-i18n="gallery_bg_title" data-i18n-value="title">
       <option value="transparent" data-i18n="gallery_bg_transparent">Transparent</option>
       <option value="white" data-i18n="gallery_bg_white">White</option>
       <option value="black" data-i18n="gallery_bg_black">Black</option>
       <option value="gray" data-i18n="gallery_bg_gray">Gray</option>
     </select>
-    <input type="text" id="pattern" data-i18n="gallery_pattern_title" data-i18n-value="title">
-    <input type="button" data-cmd="rename" data-i18n="gallery_rename" data-i18n-value="value" value="Rename">
+    <span id="rename-control">
+      <input type="text" id="pattern" data-i18n="gallery_pattern_title" data-i18n-value="title">
+      <input type="button" data-cmd="rename" data-i18n="gallery_rename" data-i18n-value="value" data-i18n-title="gallery_rename_title" value="Apply" title="Rename selected images using this pattern">
+    </span>
+    <input id="download" type="button" data-cmd="download" data-i18n="gallery_download" data-i18n-value="title" value="Download (0)">
   </div>
   <progress id="progress" value="0" max="100" flex="1" data-visible=false></progress>
   <script src="guard.js"></script>

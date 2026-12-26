@@ -21,7 +21,10 @@
         "message": "在浏览器标签页中打开"
     },
     "gallery_rename": {
-        "message": "重命名"
+        "message": "应用"
+    },
+    "gallery_rename_title": {
+        "message": "使用此模式重命名所选图片"
     },
     "ui_statistics": {
         "message": "统计"
@@ -229,6 +232,12 @@
     },
     "ui_save_dir": {
         "message": "保存目录"
+    },
+    "ui_save_zip": {
+        "message": "ZIP"
+    },
+    "ui_save_files": {
+        "message": "文件"
     },
     "ui_cancel": {
         "message": "取消"

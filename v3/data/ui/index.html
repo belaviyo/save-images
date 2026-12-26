@@ -11,18 +11,14 @@
       <legend><span data-i18n="ui_statistics"></span> (<a data-i18n="ui_debug" data-href="debug" target="_blank"></a>) <span id="filters"></span></legend>
       <div id="states-container">
         <div>
-          <span class="note" data-i18n="ui_status_title@title|ui_status"></span>
-          <span id="status">Initializing</span>
-          <span class="note" data-i18n="ui_total_title@title|ui_total"></span>
-          <span id="total-number">0</span>
-          <span class="note" data-i18n="ui_frames_title@title|ui_frames"></span>
-          <span id="frames-number">1</span>
-          <span class="note" data-i18n="ui_images_title@title|ui_images"></span>
-          <span id="images-number">0</span>
-          <span class="note" data-i18n="ui_saving_title@title|ui_saving"></span>
-          <span id="save-number">0</span>
+          <span class="stat"><span class="note" data-i18n="ui_status_title@title|ui_status"></span><span id="status">Initializing</span></span>
+          <span class="stat"><span class="note" data-i18n="ui_total_title@title|ui_total"></span><span id="total-number">0</span></span>
+          <span class="stat"><span class="note" data-i18n="ui_frames_title@title|ui_frames"></span><span id="frames-number">1</span></span>
+          <span class="stat"><span class="note" data-i18n="ui_images_title@title|ui_images"></span><span id="images-number">0</span></span>
+          <span class="stat"><span class="note" data-i18n="ui_saving_title@title|ui_saving"></span><span id="save-number">0</span></span>
         </div>
         <progress id="progress" value="0" max="100" flex="1" data-visible=false></progress>
+        <a href="#" id="diagnostics" data-cmd="diagnostics" title="Copy the diagnostics of the last save" hidden>Diagnostics</a>
       </div>
     </fieldset>
     <fieldset data-i18n="ui_deep_search_title@title">
@@ -351,11 +347,13 @@
       <button data-i18n="ui_restart_title@title|ui_restart" data-cmd="restart"></button>
       <button data-i18n="ui_stop_title@title|ui_stop" data-cmd="stop"></button>
       <button data-i18n="ui_gallery_title@title|ui_gallery" data-cmd="gallery"></button>
-      <button title="Copy the diagnostics of the last save" data-cmd="diagnostics">Diagnostics</button>
 
       <button data-i18n="ui_copy_title@title|ui_copy" data-cmd="copy"></button>
-      <button data-i18n="ui_save_dir_title@title|ui_save_dir" data-cmd="save-dir"></button>
-      <button data-i18n="ui_save_title@title|ui_save" data-cmd="save"></button>
+      <span id="save-control">
+        <span id="save-label" data-i18n="ui_save_label"></span>
+        <button data-i18n="ui_save_dir_title@title|ui_save_dir_short" data-cmd="save-dir"></button>
+        <button data-i18n="ui_save_title@title|ui_save_zip" data-cmd="save"></button>
+      </span>
     </div>
   </footer>
 

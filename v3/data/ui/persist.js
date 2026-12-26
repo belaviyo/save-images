@@ -62,6 +62,7 @@ const change = key => {
       Object.assign(persist, prefs[key]);
 
       fill();
+      accurate();
       elements.profiles.select.dispatchEvent(new Event('change', {bubbles: true}));
       applyNetworkRule();
     });

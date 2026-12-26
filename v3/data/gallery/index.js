@@ -15,6 +15,9 @@
   const value = e.dataset.i18nValue || 'textContent';
   e[value] = chrome.i18n.getMessage(e.dataset.i18n);
 });
+[...document.querySelectorAll('[data-i18n-title]')].forEach(e => {
+  e.title = chrome.i18n.getMessage(e.dataset.i18nTitle) || e.title;
+});
 
 const args = new URLSearchParams(location.search);
 const tabId = Number(args.get('tabId'));
@@ -41,10 +44,12 @@ const updateButtons = () => {
   if (saving) {
     download.dataset.cmd = 'cancel';
     download.value = chrome.i18n.getMessage('ui_cancel') || 'Cancel';
+    download.title = download.value;
   }
   else {
     download.dataset.cmd = 'download';
-    download.value = (chrome.i18n.getMessage('gallery_download') || 'Download') + (n ? ` (${n})` : '');
+    download.value = `Download (${n})`;
+    download.title = chrome.i18n.getMessage('gallery_download') || 'Download selected images';
   }
 };
 self.downloadState = busy => {

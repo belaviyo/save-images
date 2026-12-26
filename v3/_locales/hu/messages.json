@@ -21,7 +21,10 @@
     "message": "Megnyitás új lapon"
   },
   "gallery_rename": {
-    "message": "Átnevezés"
+    "message": "Alkalmaz"
+  },
+  "gallery_rename_title": {
+    "message": "A kijelölt képek átnevezése ezzel a mintával"
   },
   "gallery_pattern": {
     "message": "kép-[#=1][kiterjesztés]"
@@ -214,6 +217,12 @@
   },
   "ui_save_dir": {
     "message": "DIR mentés"
+  },
+  "ui_save_zip": {
+    "message": "ZIP"
+  },
+  "ui_save_files": {
+    "message": "FÁJLOK"
   },
   "ui_cancel": {
     "message": "Mégse"

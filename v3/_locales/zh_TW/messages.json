@@ -21,7 +21,10 @@
     "message": "在瀏覽器分頁中開啟"
   },
   "gallery_rename": {
-    "message": "重新命名"
+    "message": "套用"
+  },
+  "gallery_rename_title": {
+    "message": "使用此模式重新命名所選圖片"
   },
   "ui_statistics": {
     "message": "統計資料"
@@ -241,6 +244,12 @@
   },
   "ui_save_dir": {
     "message": "儲存目錄"
+  },
+  "ui_save_zip": {
+    "message": "ZIP"
+  },
+  "ui_save_files": {
+    "message": "檔案"
   },
   "ui_cancel": {
     "message": "取消"

@@ -648,11 +648,15 @@ document.addEventListener('click', e => {
     window.parent.to.gallery();
   }
   else if (cmd === 'diagnostics') {
+    e.preventDefault();
     chrome.storage.local.get({
-      'save-diagnostics': null
+      'save-diagnostics': null,
+      'debug-save': false
     }, prefs => {
       if (prefs['save-diagnostics'] === null) {
-        parent.toast('No diagnostics recorded. Enable "Save diagnostics" on the options page and save again.');
+        parent.toast(prefs['debug-save'] === true ?
+          'No diagnostics recorded yet. Save images once and try again.' :
+          'Enable "Save diagnostics" on the options page and save images again.');
         return;
       }
       utils.copy(JSON.stringify(prefs['save-diagnostics'], null, 2)).then(() => {
@@ -699,8 +703,16 @@ document.addEventListener('change', update);
   });
 }
 
+const updateSaveLabel = () => {
+  const button = document.querySelector('[data-cmd="save"]');
+  const separate = elements.group.zip.checked;
+  const key = separate ? 'ui_save_files' : 'ui_save_zip';
+  button.textContent = chrome.i18n.getMessage(key) || (separate ? 'FILES' : 'ZIP');
+};
+
 // disable accurate mode
 const accurate = () => {
+  updateSaveLabel();
   if (elements.group.size.checked || elements.group.zip.checked) {
     elements.group.accurate.dataset.checked = elements.group.accurate.checked;
     elements.group.accurate.checked = true;
@@ -734,6 +746,20 @@ for (const a of [...document.querySelectorAll('[data-href]')]) {
       a.href = chrome.runtime.getManifest().homepage_url + '#' + a.dataset.href;
     }
   }
+}
+
+// diagnostics link is only useful when diagnostics recording is enabled in options
+{
+  const a = document.getElementById('diagnostics');
+  const update = enabled => a.hidden = !enabled;
+  chrome.storage.local.get({
+    'debug-save': false
+  }).then(prefs => update(prefs['debug-save'] === true));
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes['debug-save']) {
+      update(changes['debug-save'].newValue === true);
+    }
+  });
 }
 
 // options

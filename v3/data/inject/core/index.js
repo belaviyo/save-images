@@ -175,7 +175,7 @@ const notify = e => runtime.sendMessage({
   cmd: 'notify',
   message: e.message || e
 }, 'worker');
-self.toast = (msg, timeout = 750, type = 'info') => {
+self.toast = (msg, timeout = 5000, type = 'info') => {
   document.getElementById('toast').notify(msg, type, timeout);
 };
 

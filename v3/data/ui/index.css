@@ -17,6 +17,7 @@ body {
 }
 
 @media screen and (max-width: 600px) {
+  header[hbox],
   #body > div[hbox] {
     flex-direction: column;
   }
@@ -30,52 +31,122 @@ footer {
   display: grid;
   grid-gap: 10px;
 }
+footer,
+footer * {
+  box-sizing: border-box;
+}
 footer > div {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-gap: 2px;
-  align-items: center;
+  align-items: stretch;
+}
+footer > div > * {
+  min-width: 0;
 }
 footer #profiles-container > div {
   grid-column: 1/7;
   display: flex;
   gap: 5px;
   align-items: center;
+  min-width: 0;
+}
+footer #profiles-container > div > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+footer #profiles {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 footer input {
   margin-top: 2px !important;
   margin-bottom: 2px !important;
 }
-footer button[data-cmd="copy"] {
-  grid-column-start: 6;
-  grid-column-end: 6;
+footer button {
+  min-width: 0;
+}
+#tools {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#save-control {
+  grid-column: span 2;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  background-color: #e4e4e4;
+}
+#save-control > span {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 0;
+  padding-inline: 4px;
+  margin: 0 4px;
+  background-color: #d4d4d4;
+  color: #3e3e3e;
+  font-size: 11px;
+}
+#save-control button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+#save-control [data-cmd="save"] {
+  background-image: linear-gradient(#ccc, #ccc);
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 1px 60%;
 }
 
 @media screen and (max-width: 700px) {
-  footer > div {
-    grid-template-columns: repeat(4, 1fr);
+  footer > div,
+  #tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   footer button {
     width: 100%;
     margin: 0;
   }
-  footer button[data-cmd="copy"] {
-    grid-column-start: unset;
-    grid-column-end: unset;
+  #save-control {
+    grid-column: span 3;
+  }
+  #save-control button {
+    width: auto;
   }
   footer #profiles-container > div {
-    grid-column: 1/3;
-    grid-row: 1/3;
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  footer #profiles-container > button {
+    grid-column: span 2;
   }
 }
 
-@media screen and (max-width: 400px) {
-  footer > div {
-    grid-template-columns: repeat(2, 1fr);
+@media screen and (max-width: 520px) {
+  footer > div,
+  #tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  footer #profiles-container > div {
-    grid-column: 1/2;
-    grid-row: 1/3;
+  #save-control {
+    grid-column: span 2;
+  }
+  footer #profiles-container > button {
+    grid-column: span 1;
+  }
+  #tools button[data-cmd="copy"] {
+    grid-column: 1/-1;
+  }
+}
+
+@media (pointer: coarse) {
+  footer button,
+  footer select {
+    min-height: 44px;
   }
 }
 select,
@@ -111,6 +182,12 @@ input[type=button]:active {
   opacity: 0.2;
   transition: 0s;
 }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #0374ff;
+  outline-offset: 2px;
+}
 
 button * {
   pointer-events: none;
@@ -120,9 +197,27 @@ fieldset {
   box-shadow: inset 0 0 0 1px #fff;
   border: solid 1px #dbe3e7;
   margin: 5px 0;
+  min-width: 0;
 }
 legend {
   font-weight: bold;
+}
+#states-container > div {
+  grid-column: 1;
+}
+#states-container > div > .stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+#states-container > progress {
+  grid-column: 2;
+}
+#diagnostics {
+  grid-column: 3;
+  justify-self: end;
+  white-space: nowrap;
 }
 body.stopped progress,
 progress[data-visible=false] {
@@ -135,7 +230,7 @@ a {
 
 #states-container {
   display: grid;
-  grid-template-columns: min-content 1fr;
+  grid-template-columns: min-content 1fr min-content;
   white-space: nowrap;
   align-items: center;
   grid-gap: 10px;
@@ -149,6 +244,18 @@ a {
   #states-container {
     grid-template-columns: 1fr;
     grid-gap: 5px;
+    white-space: normal;
+  }
+  #states-container > div,
+  #states-container > progress,
+  #diagnostics {
+    grid-column: 1;
+  }
+  #states-container > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    min-width: 0;
   }
 }
 
@@ -216,6 +323,7 @@ a {
 
 #body {
   overflow: auto;
+  scrollbar-width: thin;
 }
 
 [hbox] {

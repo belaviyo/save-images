@@ -17,7 +17,8 @@ body > span {
 }
 #body {
   overflow-y: auto;
-  padding: 10px;
+  scrollbar-width: thin;
+  padding-inline: 10px;
   height: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -27,32 +28,127 @@ body > span {
   overscroll-behavior: contain;
 }
 
-#toolbar {
-  padding: 5px;
-  display: flex;
-  flex-wrap: wrap;
+#header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: stretch;
   gap: 2px;
+  padding: 5px;
+  box-sizing: border-box;
 }
 
+#header,
+#header *,
+#toolbar,
+#toolbar * {
+  box-sizing: border-box;
+}
+
+#header > *,
 #toolbar > * {
   min-width: 0;
   max-width: 100%;
 }
 
+#header input[type=button],
 #toolbar input[type=button] {
-  flex: 0 1 auto;
   min-width: min(48px, 100%);
 }
 
-#background {
+#header input[data-cmd=window] {
+  grid-column: 2;
+}
+
+#header input[data-cmd=close] {
+  grid-column: 3;
+  justify-self: end;
+  width: auto;
+  min-width: 0;
+}
+
+#toolbar {
+  padding: 5px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "copy bg rename download";
+  align-items: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+#select-control,
+#rename-control {
+  background-color: #e4e4e4;
+}
+
+#select-control {
+  grid-column: 1;
+  justify-self: start;
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#select-control > span {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 0;
+  padding-inline: 4px;
+  margin: 0 4px;
+  background-color: #d4d4d4;
+  color: #3e3e3e;
+}
+
+#select-control input[type=button],
+#rename-control input[type=button] {
+  min-width: 0;
+}
+
+#select-control [data-cmd=select-none],
+#rename-control [data-cmd=rename] {
+  background-image: linear-gradient(#ccc, #ccc);
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 1px 60%;
+}
+
+#rename-control {
+  grid-area: rename;
+  display: flex;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#rename-control #pattern {
   flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 200px;
+  field-sizing: content;
 }
 
-#pattern {
-  flex: 1 1 140px;
+#rename-control [data-cmd=rename] {
+  flex: 0 0 auto;
 }
 
+#toolbar [data-cmd=copy] {
+  grid-area: copy;
+}
+
+#background {
+  grid-area: bg;
+}
+
+#download {
+  grid-area: download;
+  margin-left: 0;
+}
+
+#header input,
 #toolbar input,
 #toolbar select {
   box-sizing: border-box;
@@ -64,6 +160,53 @@ body > span {
 }
 #toolbar select {
   font-size: 11px;
+}
+
+@media screen and (max-width: 700px) {
+  #toolbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "copy bg bg download"
+      "rename rename rename rename";
+  }
+  #rename-control {
+    width: 100%;
+    justify-self: stretch;
+  }
+  #rename-control #pattern {
+    flex: 1 1 120px;
+    width: auto;
+    max-width: none;
+  }
+  #toolbar > input[type=button],
+  #toolbar > select {
+    width: 100%;
+  }
+}
+
+@media screen and (max-width: 520px) {
+  #toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "copy download"
+      "bg bg"
+      "rename rename";
+  }
+}
+
+@media (pointer: coarse) {
+  #header input[type=button],
+  #toolbar input[type=button],
+  #toolbar select {
+    min-height: 44px;
+  }
+}
+
+#header input:focus-visible,
+#toolbar input:focus-visible,
+#toolbar select:focus-visible {
+  outline: 2px solid #0374ff;
+  outline-offset: -2px;
 }
 button:active,
 input[type=button]:active {

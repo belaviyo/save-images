@@ -21,7 +21,10 @@
     "message": "Open in a browser tab"
   },
   "gallery_rename": {
-    "message": "Rename"
+    "message": "Apply"
+  },
+  "gallery_rename_title": {
+    "message": "Rename selected images using this pattern"
   },
   "gallery_pattern_title": {
     "message": "Name pattern for the selected images. [#=N] counts them from N, padded with zeros. All File Mask keywords of the main panel work too: [name], [extension], [type], [disposition], [order], [index], [alt], [custom=id]"
@@ -257,8 +260,20 @@
   "ui_save": {
     "message": "Save"
   },
+  "ui_save_label": {
+    "message": "Save"
+  },
   "ui_save_dir": {
     "message": "Save DIR"
+  },
+  "ui_save_dir_short": {
+    "message": "DIR"
+  },
+  "ui_save_zip": {
+    "message": "ZIP"
+  },
+  "ui_save_files": {
+    "message": "FILES"
   },
   "ui_cancel": {
     "message": "Cancel"
