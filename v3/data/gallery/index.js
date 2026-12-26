@@ -39,24 +39,31 @@ chrome.runtime.onMessage.addListener((request, sender) => {
     return;
   }
   const isDetached = window.top === window;
+  if (request.cmd === 'progress') {
+    // detached galleries only accept download progress targeted at their host tab
+    if (!isDetached || request.tabId !== tabId) {
+      return;
+    }
+    if (sender.tab && sender.tab.id !== tabId) {
+      return;
+    }
+    self.progress(request.value);
+    return;
+  }
   if (self.isFirefox) { // on Firefox only accept proxied requests from worker
-    if (sender.tab && !(isDetached && request.cmd === 'progress')) {
+    if (sender.tab) {
       return;
     }
   }
   else { // on Chrome only accept from same tab
     if (sender.tab) {
-      if (sender.tab.id !== tabId && !(isDetached && request.cmd === 'progress')) {
+      if (sender.tab.id !== tabId) {
         return;
       }
     }
-    else if (!(isDetached && request.cmd === 'progress')) {
+    else {
       return;
     }
-  }
-
-  if (request.cmd === 'progress') {
-    self.progress(request.value);
   }
 });
 

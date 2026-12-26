@@ -336,7 +336,8 @@ const progress = value => {
   chrome.runtime.sendMessage({
     cmd: 'progress',
     download: true,
-    value
+    value,
+    tabId: runtime.tabId
   }).catch(() => {});
 };
 
